@@ -7,6 +7,12 @@
 //   2  the only network call is one fetch(), made by the std shim (which refuses other origins)
 //   3  the token has no place to go: no storage write, no cookie, no beacon, no socket, no log line
 //      that is not a fixed sentence, no eval or dynamic import
+
+// Escape every character a regular expression treats as special (the backslash too).
+function escapeRegExp(text) {
+    return String(text).replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
+}
+
 export const READABLE_KEYS = ['token', 'serverUrl'];
 
 // What the bundle reads from storage: the reader function is the one that passes its argument
@@ -14,7 +20,7 @@ export const READABLE_KEYS = ['token', 'serverUrl'];
 export function storedKeysRead(code) {
     const reader = /(?:async\s+)?function\s+([\w$]+)\(([\w$]+)\)\s*\{(?:(?!function[\s(])[^])*?\.get\(\{\s*key:\s*\2\s*\}\)/.exec(code);
     if (!reader) return { found: false, keys: [], dynamic: 0 };
-    const name = reader[1].replace(/\$/g, '\\$');
+    const name = escapeRegExp(reader[1]);
     const keys = new Set();
     let dynamic = 0;
     for (const m of code.matchAll(new RegExp(`(?<!function\\s)(?<![\\w$.])${name}\\(([^)]*)\\)`, 'g'))) {

@@ -43,10 +43,21 @@ function* sources(dir) {
     }
 }
 
+// Escape every character that a regular expression treats as special (the backslash too).
+export function escapeRegExp(text) {
+    return String(text).replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
+}
+
+// A string for a JS source file: JSON.stringify, plus the characters that could end a script block
+// or a line in older parsers, written as \uXXXX escapes.
+export function jsString(text) {
+    return JSON.stringify(text).replace(/[<>\u2028\u2029]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
+}
+
 // Names the sources take from each host module (import type lines do not count).
 export function importedNames(spec, files) {
     const found = new Set();
-    const re = new RegExp(`import\\s+(?!type\\b)\\{([^}]*)\\}\\s+from\\s+'${spec.replace(/[/@]/g, '\\$&')}'`, 'g');
+    const re = new RegExp(`import\\s+(?!type\\b)\\{([^}]*)\\}\\s+from\\s+'${escapeRegExp(spec)}'`, 'g');
     for (const file of files) {
         for (const m of readFileSync(file, 'utf8').matchAll(re)) {
             for (const part of m[1].split(',')) {
@@ -141,7 +152,7 @@ export async function buildBundle({ cloudtak, out }) {
 
     let code = chunk.code;
     if (css) {
-        const inject = `(function(){var id='crosstak-runtime-style';if(!document.getElementById(id)){var s=document.createElement('style');s.id=id;s.textContent=${JSON.stringify(css)};document.head.appendChild(s)}})();\n`;
+        const inject = `(function(){var id='crosstak-runtime-style';if(!document.getElementById(id)){var s=document.createElement('style');s.id=id;s.textContent=${jsString(css)};document.head.appendChild(s)}})();\n`;
         code = inject + code;
     }
 
