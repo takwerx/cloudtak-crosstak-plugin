@@ -42,7 +42,7 @@ import type ConfigStateless from '../config.js';
 // No route returns them, no log line carries them, and error text that could quote a PEM
 // is replaced before it reaches a response or a log.
 
-const VERSION = '0.6.2';
+const VERSION = '0.6.3';
 const TAG = 'crosstak';
 
 const PRESENCE_POLL_MS = 15_000;     // W7: how often we ask the hub which link owners are on the map
@@ -1148,6 +1148,15 @@ async function readRow(config: ConfigStateless, id: number): Promise<ServerRow> 
 
 // ── Router ──────────────────────────────────────────────────────────────────────────────
 
+// CloudTAK 14.21.1 removed the default route `security`: a route with none stops the API from
+// starting. Auth.security (CloudTAK 14.10 and newer) gives users-only access, the same check
+// Auth.as_user makes in each handler. Older CloudTAK has no Auth.security and adds the default
+// itself, so we declare nothing there (ops #2668).
+function routeSecurity(): { security?: Array<Record<string, Array<string>>> } {
+    const auth: any = Auth;
+    return typeof auth.security === 'function' ? { security: auth.security({}) } : {};
+}
+
 export default async function router(schema: Schema, config: ConfigStateless) {
     const manager = new Manager(config);
     let ready = false;
@@ -1230,6 +1239,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.get('/crosstak/health', {
         name: 'CrossTAK Health',
         group: 'CrossTAK',
+        ...routeSecurity(),
         description: 'Confirms the CrossTAK server route is installed and loaded',
         res: Type.Object({
             version: Type.String(),
@@ -1249,6 +1259,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.get('/crosstak/server', {
         name: 'List Linked Servers',
         group: 'CrossTAK',
+        ...routeSecurity(),
         description: 'List your own linked TAK Servers with live stream status. Never returns certificate bodies.',
         res: Type.Object({
             total: Type.Integer(),
@@ -1268,6 +1279,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.post('/crosstak/link', {
         name: 'Link a TAK Server',
         group: 'CrossTAK',
+        ...routeSecurity(),
         description: 'Link a TAK Server by address with your own username/password on it. Enrolls over 8446 (verified against a public CA, or the given CA), pins the CA the server returns for 8089/8443, and stores the certificate issued to you. The link is yours only. The password is used once and never stored.',
         body: Type.Object({
             host: Type.String({ description: 'e.g. takserver.agency.org' }),
@@ -1310,6 +1322,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.post('/crosstak/server', {
         name: 'Create Linked Server',
         group: 'CrossTAK',
+        ...routeSecurity(),
         description: 'Register your own linked TAK Server from PEMs. The CA is required and is pinned on that server\'s sockets only. cert/key are optional here; enroll later instead.',
         body: Type.Object({
             name: Type.String({ minLength: 1, maxLength: 80 }),
@@ -1356,6 +1369,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.get('/crosstak/server/:id', {
         name: 'Get Linked Server',
         group: 'CrossTAK',
+        ...routeSecurity(),
         description: 'One linked TAK Server with live stream status',
         params: Type.Object({ id: Type.Integer() }),
         res: PublicServer,
@@ -1372,6 +1386,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.patch('/crosstak/server/:id', {
         name: 'Update Linked Server',
         group: 'CrossTAK',
+        ...routeSecurity(),
         description: 'Update one of your linked TAK Servers. Changing url, ca, expected_name or cert/key restarts its stream.',
         params: Type.Object({ id: Type.Integer() }),
         body: Type.Object({
@@ -1424,6 +1439,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.delete('/crosstak/server/:id', {
         name: 'Delete Linked Server',
         group: 'CrossTAK',
+        ...routeSecurity(),
         description: 'Close the stream and delete one of your linked TAK Servers, with its stored certificate',
         params: Type.Object({ id: Type.Integer() }),
         res: Type.Object({ status: Type.Integer(), message: Type.String() }),
@@ -1444,6 +1460,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.post('/crosstak/server/:id/enroll', {
         name: 'Enroll on Linked Server',
         group: 'CrossTAK',
+        ...routeSecurity(),
         description: 'Replace your client certificate on one of your linked servers by enrolling with your username/password there. The password is used once and never stored.',
         params: Type.Object({ id: Type.Integer() }),
         body: Type.Object({
@@ -1481,6 +1498,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.get('/crosstak/server/:id/channel', {
         name: 'List Linked Channels',
         group: 'CrossTAK',
+        ...routeSecurity(),
         description: 'Channels (TAK Server groups) your identity belongs to on one of your linked servers, with which are active',
         params: Type.Object({ id: Type.Integer() }),
         res: ChannelList,
@@ -1499,6 +1517,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.put('/crosstak/server/:id/channel', {
         name: 'Set Linked Channels',
         group: 'CrossTAK',
+        ...routeSecurity(),
         description: 'Choose which of your channels are active on one of your linked servers. Affects only you.',
         params: Type.Object({ id: Type.Integer() }),
         body: Type.Object({
@@ -1549,6 +1568,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.get('/crosstak/server/:id/contact', {
         name: 'List Linked Contacts',
         group: 'CrossTAK',
+        ...routeSecurity(),
         description: 'People on one of your linked servers (its contact list, as your certificate sees it). Yours is marked self once your position has reached that server.',
         params: Type.Object({ id: Type.Integer() }),
         res: ContactList,
@@ -1580,6 +1600,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.get('/crosstak/server/:id/mission', {
         name: 'List Linked Feeds',
         group: 'CrossTAK',
+        ...routeSecurity(),
         description: 'Data Sync feeds (missions) on one of your linked servers that your account can see, and which you have joined.',
         params: Type.Object({ id: Type.Integer() }),
         res: Type.Object({ items: Type.Array(MissionItem) }),
@@ -1619,6 +1640,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.put('/crosstak/server/:id/mission/:name', {
         name: 'Join Linked Feed',
         group: 'CrossTAK',
+        ...routeSecurity(),
         description: 'Subscribe to a Data Sync feed on one of your linked servers, as you, and load its contents onto your map. Changes follow live while you are online.',
         params: Type.Object({ id: Type.Integer(), name: Type.String({ minLength: 1, maxLength: 512 }) }),
         res: Type.Object({ status: Type.Integer(), message: Type.String(), items: Type.Integer() }),
@@ -1650,6 +1672,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.get('/crosstak/server/:id/mission/:name', {
         name: 'List Linked Feed Items',
         group: 'CrossTAK',
+        ...routeSecurity(),
         description: 'The current items of a Data Sync feed you have joined on one of your linked servers (id as it appears on your map, callsign, type, position).',
         params: Type.Object({ id: Type.Integer(), name: Type.String({ minLength: 1, maxLength: 512 }) }),
         res: Type.Object({
@@ -1692,6 +1715,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.delete('/crosstak/server/:id/mission/:name', {
         name: 'Leave Linked Feed',
         group: 'CrossTAK',
+        ...routeSecurity(),
         description: 'Unsubscribe from a Data Sync feed on one of your linked servers. Its items leave your map (the pane removes them).',
         params: Type.Object({ id: Type.Integer(), name: Type.String({ minLength: 1, maxLength: 512 }) }),
         res: Type.Object({ status: Type.Integer(), message: Type.String() }),
@@ -1720,6 +1744,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.get('/crosstak/status', {
         name: 'Linked Stream Status',
         group: 'CrossTAK',
+        ...routeSecurity(),
         description: 'Live status of your own linked streams',
         res: Type.Object({
             online: Type.Boolean({ description: 'Whether CrossTAK sees you on the map (your links stream only then)' }),
@@ -1756,6 +1781,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.post('/crosstak/self', {
         name: 'Report Own Position to Linked Servers',
         group: 'CrossTAK',
+        ...routeSecurity(),
         description: 'Send your own position (as your TAK team-member PLI, uid ANDROID-CloudTAK-<username>) on every one of your connected links, so the people on those servers see you. At most one per ~10 s; extra calls are accepted and ignored.',
         body: Type.Object({
             longitude: Type.Number({ minimum: -180, maximum: 180 }),
@@ -1818,6 +1844,7 @@ export default async function router(schema: Schema, config: ConfigStateless) {
     await schema.post('/crosstak/send', {
         name: 'Send to Linked Server',
         group: 'CrossTAK',
+        ...routeSecurity(),
         description: 'Send one GeoJSON feature to people on one of your linked TAK Servers, as you: to chosen people (uids), to every member of a team, or into a Data Sync feed (mission). There is no broadcast. Never writes to the home server.',
         body: Type.Object({
             server_id: Type.Integer(),

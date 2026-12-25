@@ -7,6 +7,13 @@
   compiled-in CrossTAK is there, and says so plainly when the server part does not match. The
   Marketplace source install is unchanged.
 
+## 0.6.3
+
+- **Works on CloudTAK 14.21.1 and newer.** CloudTAK 14.21.1 removed the default sign-in setting
+  for routes. A route with none stopped the CloudTAK API from starting, and it restarted over and
+  over. Every CrossTAK route now declares that it needs a signed-in user. On older CloudTAK
+  nothing changes.
+
 ## 0.6.2
 
 - **Share to a person on a linked server works again.** On CloudTAK 14.4.1 and newer, choosing
