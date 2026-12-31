@@ -8,11 +8,11 @@ import { readFileSync } from 'node:fs';
 const lock = JSON.parse(readFileSync(new URL('../plugin/package-lock.json', import.meta.url), 'utf8'));
 const pkg = JSON.parse(readFileSync(new URL('../plugin/package.json', import.meta.url), 'utf8'));
 
-// Lowest version that has every advisory fixed (from the osv-scanner report, Mon Dec 14, 2026).
+// Lowest version that has every advisory fixed (osv-scanner, Mon Dec 14, 2026; minimatch: GHSA-p9q2-3w37-w9wr).
 const MIN = {
     'cross-spawn': '7.1.1',
     'dompurify': '3.5.0',
-    'minimatch': '11.0.8',
+    'minimatch': '11.0.25',
     'source-map-js': '1.2.2',
 };
 
@@ -34,7 +34,7 @@ for (const [name, min] of Object.entries(MIN)) {
 }
 
 test('minimatch is held at the fixed major by an override (eslint still asks for ^10)', () => {
-    assert.equal(pkg.overrides?.minimatch, '^11.0.8');
+    assert.equal(pkg.overrides?.minimatch, '^11.0.25');
 });
 
 test('the lock file adds no runtime dependency', () => {
